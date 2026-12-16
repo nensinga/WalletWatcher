@@ -1,0 +1,8 @@
+{
+  "telegram_chat_id": "123456789",
+  "wallets": [
+    {"name": "Whale 1", "address": "PASTE_A_WALLET_ADDRESS", "alert_on": ["buy", "sell"],
+     "min_trade": {"SOL": 1, "USDC": 100}},
+    {"name": "Team treasury", "address": "PASTE_ANOTHER_WALLET_ADDRESS"}
+  ]
+}
