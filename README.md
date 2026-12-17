@@ -1,4 +1,4 @@
-# solana-wallet-watch
+# Solana Wallet watcher
 
 **Get a Telegram alert seconds after a Solana wallet buys, sells, sends, receives or claims pump.fun fees, including what happened while you were offline.**
 
