@@ -1,6 +1,6 @@
 # solana-wallet-watch
 
-**Get a Telegram alert seconds after a Solana wallet buys, sells, sends or receives, including what happened while you were offline.**
+**Get a Telegram alert seconds after a Solana wallet buys, sells, sends, receives or claims pump.fun fees, including what happened while you were offline.**
 
 Give it a list of wallets. It reads each new transaction from the chain, works out what happened in plain words, and tells you the token, the size, the price and where the trade took place.
 
@@ -16,7 +16,12 @@ for 0.5 SOL on PumpSwap · 0.0000005648 SOL each
 https://solscan.io/tx/2nVHf4mR…
 ```
 
-Made for traders, analysts and teams who follow wallets or keep an eye on a treasury. It only needs public wallet addresses. It never asks for a private key and cannot move funds.
+```
+💰 BROK dev: 0.7679 SOL creator fees paid out on Pump.fun
+https://solscan.io/tx/5CS5PJjQ…
+```
+
+Made for traders, analysts and teams who follow wallets, watch a coin's developer, or keep an eye on a treasury. It only needs public wallet addresses. It never asks for a private key and cannot move funds.
 
 ## Try it in 10 seconds
 
@@ -37,6 +42,8 @@ python -m walletwatch show WALLET_ADDRESS
 | A free airdrop looks like a tiny "buy" | Network fees and token-account deposits (about 0.002 SOL) are taken out of the numbers. |
 | Token transfers into an existing account are missing from the wallet's history | Token balances are compared every minute, and any increase is traced to its transaction. |
 | Version 1 transactions are refused with commonly used settings | They are requested and read like any other. |
+| Fee payouts arrive in SOL, wrapped SOL or the coin itself | Amounts come from balance changes, so every payout currency is counted. |
+| Pump.fun adds new claim instructions and versions | Claims are recognised by the instruction names pump.fun's programs log, including V2 versions and new `Claim…`, `Collect…` and `Distribute…` instructions. |
 | Scam tokens put links in their names | Names that contain links, hidden characters or markup are replaced by the token address. |
 
 ## Alerts to Telegram
@@ -60,7 +67,8 @@ python -m walletwatch run
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `alert_on` | all | Any of `buy`, `sell`, `swap`, `sent`, `received` |
+| `alert_on` | all | Any of `buy`, `sell`, `swap`, `sent`, `received`, `claim` |
+| `coin` | none | A pump.fun coin in place of `address`: watches every wallet that earns its creator fees |
 | `min_trade` | none | Ignore buys and sells below this size, per currency (`SOL`, `USDC`, `USDT`) |
 | `rpc_urls` | public Solana endpoint | Tried in turn when one fails. Or set `SOLANA_RPC_URL`, comma-separated |
 | `ws_url` | from the first RPC URL | WebSocket endpoint. Or set `SOLANA_WS_URL` |
@@ -68,6 +76,32 @@ python -m walletwatch run
 | `safety_poll_seconds` | 10 | How often to check while the stream is connected |
 | `incoming_seconds` | 60 | How often to look for incoming token transfers (0 turns it off) |
 | `max_catchup` | 200 | Most transactions to read per wallet after downtime. You are told if there were more |
+
+## Pump.fun creator fees
+
+Find out who earns a coin's creator fees. For coins that share their fees, it lists every wallet and its share:
+
+```bash
+python -m walletwatch creator 2BDQk7NvcqjVwGMNQJ7KWk9BiP2VH8uF8o9mDJFapump
+```
+
+To watch them, put the coin in `config.json` instead of a wallet. Every wallet that earns its fees is watched, and you get its claims and its trades:
+
+```json
+{"name": "BROK dev", "coin": "2BDQk7NvcqjVwGMNQJ7KWk9BiP2VH8uF8o9mDJFapump", "alert_on": ["claim", "sell"]}
+```
+
+Claims it recognises:
+
+| Alert | Pump.fun instruction |
+|---|---|
+| creator fees claimed | `collect_creator_fee` (bonding curve), `collect_coin_creator_fee` (PumpSwap) |
+| creator fees paid out | `distribute_creator_fees`, for coins that share their fees |
+| creator fees claimed, by a GitHub or X account | `claim_social_fee_pda` |
+| holder rewards paid out | `distribute_fee_to_holders` |
+| cashback and rewards claimed | `claim_cashback`, `claim_token_incentives` |
+
+A claim inside a sell is still alerted as a sell, with a line saying fees were claimed in the same transaction.
 
 ## Live test
 

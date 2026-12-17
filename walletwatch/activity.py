@@ -6,6 +6,8 @@ depend on decoding each program's own instructions.
 from dataclasses import dataclass, field
 from decimal import Decimal
 
+from .pump import PUMP_FEES, claim_of
+
 SOL = 'So11111111111111111111111111111111111111112'
 CURRENCIES = {SOL: 'SOL',
               'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v': 'USDC',
@@ -20,8 +22,9 @@ VENUES = {   # checked in this order, so an aggregator is named before the pools
     'CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK': 'Raydium',
     'whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc': 'Orca',
     'LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo': 'Meteora',
+    PUMP_FEES: 'Pump.fun',
 }
-KINDS = ('buy', 'sell', 'swap', 'sent', 'received')
+KINDS = ('buy', 'sell', 'swap', 'sent', 'received', 'claim')
 
 
 @dataclass
@@ -30,6 +33,7 @@ class Activity:
     gained: dict = field(default_factory=dict)  # mint -> amount
     lost: dict = field(default_factory=dict)
     venue: str = ''
+    claim: tuple = None                         # (what, how), e.g. ('creator fees', 'claimed')
 
     def money(self):
         """(currency name, amount) paid or received in a buy or sell."""
@@ -47,7 +51,10 @@ def classify(tx, wallet):
     gained = {m: a for m, a in changes.items() if a > 0}
     lost = {m: -a for m, a in changes.items() if a < 0}
     venue = next((name for program, name in VENUES.items() if program in keys), '')
-    return Activity(kind_of(gained, lost), gained, lost, venue)
+    kind, claim = kind_of(gained, lost), claim_of(meta.get('logMessages'))
+    if claim and kind in ('received', 'sent'):   # "sent" when the watched address is a GitHub or X fee account
+        kind = 'claim'
+    return Activity(kind, gained, lost, venue, claim if kind != 'none' else None)
 
 
 def kind_of(gained, lost):

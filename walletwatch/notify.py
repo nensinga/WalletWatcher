@@ -11,7 +11,7 @@ from .activity import CURRENCIES
 from .tokens import short
 
 VERBS = {'buy': '🟢 {} bought', 'sell': '🔴 {} sold', 'swap': '🔁 {} swapped', 'sent': '📤 {} sent',
-         'received': '📥 {} received'}
+         'received': '📥 {} received', 'claim': '💰 {}'}
 LATE_SECONDS = 120
 
 
@@ -39,10 +39,15 @@ def format_alert(name, activity, signature, symbol_of, block_time=None, now=None
         lines = [f'<b>{title} {items(activity.gained)}</b>', f'for {items(activity.lost)}{via}']
     elif activity.kind == 'sell':
         lines = [f'<b>{title} {items(activity.lost)}</b>', f'for {items(activity.gained)}{via}']
+    elif activity.kind == 'claim':
+        what, how = activity.claim
+        lines = [f'<b>💰 {e(name)}: {items(activity.gained or activity.lost)} {what} {how}</b>{via}']
     elif activity.kind == 'swap':
         lines = [f'<b>{title} {items(activity.lost)}</b>', f'for {items(activity.gained)}{via}']
     else:
         lines = [f'<b>{title} {items(activity.gained or activity.lost)}</b>' + via]
+    if activity.claim and activity.kind != 'claim':
+        lines.append(f'💰 with {activity.claim[0]} {activity.claim[1]} in the same transaction')
     tokens = [(m, a) for side in (activity.gained, activity.lost) for m, a in side.items() if m not in CURRENCIES]
     money = activity.money()
     if money and len(tokens) == 1:

@@ -11,6 +11,7 @@ from decimal import Decimal
 from . import stream
 from .activity import KINDS, classify
 from .notify import Console, Telegram, format_alert
+from .pump import fee_earners
 from .rpc import Rpc, RpcError
 from .store import Store
 from .tokens import is_address, lookup_symbol
@@ -66,8 +67,9 @@ class Watcher:
         ws_url = os.environ.get('SOLANA_WS_URL') or config.get('ws_url') or urls[0].replace('http', 'ws', 1)
         options = {k: config[k] for k in ('poll_seconds', 'safety_poll_seconds', 'incoming_seconds', 'max_catchup')
                    if k in config}
-        return cls([Wallet(**w) for w in config['wallets']], Rpc(urls),
-                   Store(config.get('database', 'wallet-watch.sqlite3')), notifier, ws_url, **options)
+        rpc = Rpc(urls)
+        wallets = [w for entry in config['wallets'] for w in wallets_for(entry, rpc)]
+        return cls(wallets, rpc, Store(config.get('database', 'wallet-watch.sqlite3')), notifier, ws_url, **options)
 
     def symbol(self, mint):
         known = self.store.symbol(mint)
@@ -210,6 +212,19 @@ class Watcher:
                 self.safely(self.check, address)
             expected = {s: (w, until) for s, (w, until) in expected.items()
                         if time.monotonic() < until and not self.store.is_handled(w, s)}
+
+
+def wallets_for(entry, rpc):
+    """A config entry is one wallet, or a pump.fun coin: then every wallet that earns its creator fees."""
+    entry = dict(entry)
+    coin = entry.pop('coin', None)
+    if not coin:
+        return [Wallet(**entry)]
+    if not is_address(coin):
+        raise ValueError(f'{entry.get("name")}: not a coin address')
+    earners = fee_earners(rpc, coin)
+    name = entry.pop('name')
+    return [Wallet(name if len(earners) == 1 else f'{name} ({e.share:g}%)', e.address, **entry) for e in earners]
 
 
 def drain(wakes, timeout):
